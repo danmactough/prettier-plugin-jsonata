@@ -1,6 +1,6 @@
 import type { Plugin } from "prettier";
 import { locEnd, locStart, parse } from "./parser";
-import { print } from "./printer";
+import { print, canAttachComment, printComment, handleComments } from "./printer";
 
 export const AST_PARSER_NAME = "JSONata";
 export const AST_FORMAT_NAME = "JSONataASTNode";
@@ -25,5 +25,8 @@ export const parsers: Plugin["parsers"] = {
 export const printers: Plugin["printers"] = {
   [AST_FORMAT_NAME]: {
     print,
+    canAttachComment,
+    printComment,
+    handleComments,
   },
 };

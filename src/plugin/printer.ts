@@ -36,35 +36,9 @@ import { JsonataComment } from "./parser";
 type PrintChildrenFunction = (selector?: string | number | Array<string | number> | AstPath) => Doc;
 type JsonataASTNodeWithComments = JsonataASTNode | (JsonataASTNode & { jsonataComments: JsonataComment[] });
 
-// Due to the nature of the prettier printer API and the lack of proper support for comments in Jsonata AST,
-// we have to populate `jsonataComments` from within the initial `print` function call,
-// and then track `previousNodePosition` position to know when to print comments.
-let jsonataComments: JsonataComment[] = [];
-let previousNodePosition = -1;
-
 export const print: Printer["print"] = (path, options, printChildren) => {
   const node: JsonataASTNodeWithComments = path.getValue();
-
-  if ("jsonataComments" in node) {
-    previousNodePosition = -1;
-    jsonataComments = node.jsonataComments;
-  }
-
-  const nodePosition = (node.type === "path" ? node.steps[0]?.position : node.position) ?? previousNodePosition;
-
-  const matchingComments = jsonataComments.filter(
-    (comment) => comment.position > previousNodePosition && comment.position < nodePosition,
-  );
-  previousNodePosition = nodePosition;
-
-  const commentsDoc = matchingComments.map(printComment);
-  const result = printNode(node, path, options, printChildren as PrintChildrenFunction);
-
-  if (commentsDoc.length > 0) {
-    return group([commentsDoc, result]);
-  }
-
-  return result;
+  return printNode(node, path, options, printChildren as PrintChildrenFunction);
 };
 
 const printNode: PrintNodeFunction = (node, ...commonPrintArgs) => {
@@ -604,4 +578,37 @@ const printEscapedNameNodeValue = (value: string): string => {
   }
 
   return value;
+};
+
+// Comment handling functions for Prettier
+export const canAttachComment: Printer["canAttachComment"] = (node) => {
+  // Allow comments to be attached to most JSONata AST nodes
+  return node.type !== "operator" && node.type !== "wildcard" && node.type !== "descendant";
+};
+
+export const printComment: Printer["printComment"] = (commentPath) => {
+  const comment = commentPath.getValue();
+  
+  if (comment.type === "BlockComment") {
+    return `/* ${comment.value} */`;
+  } else {
+    return `// ${comment.value}`;
+  }
+};
+
+export const handleComments: Printer["handleComments"] = {
+  ownLine: (comment, text, options, ast, isLastComment) => {
+    // Handle comments that appear on their own line
+    return false; // Let Prettier handle this
+  },
+  
+  endOfLine: (comment, text, options, ast, isLastComment) => {
+    // Handle comments that appear at the end of a line
+    return false; // Let Prettier handle this
+  },
+  
+  remaining: (comment, text, options, ast, isLastComment) => {
+    // Handle all other comments
+    return false; // Let Prettier handle this
+  },
 };
